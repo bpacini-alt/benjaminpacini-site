@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign In · Benjamin Pacini</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a3a5c'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EBP%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --ground: #f6f7f9; --ink: #1a1a1a; --muted: #5f6570; --rule: #e8ebef; --card: #ffffff;
+    --link: #1a3a5c; --link-hover: #244d78; --warn: #8a4b0f; --warn-ground: #fff6ea;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--serif); line-height: 1.55; }
+  main { max-width: 560px; margin: 0 auto; padding: 56px 20px 72px; }
+  .eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 16px; font-weight: 600; }
+  h2 { font-size: 20px; margin: 0 0 10px; font-weight: 600; }
+  p { margin: 0 0 14px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 24px; margin: 20px 0; }
+  .note { background: var(--warn-ground); border-color: #f0dcc0; }
+  .note h2 { color: var(--warn); }
+  ul { margin: 0 0 14px; padding-left: 20px; }
+  li { margin-bottom: 6px; }
+  .sans { font-family: var(--sans); font-size: 15px; }
+  .muted { color: var(--muted); }
+  .button { display: inline-block; font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+    background: var(--link); color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; margin: 6px 8px 0 0; }
+  .button:hover { background: var(--link-hover); }
+  .button.quiet { background: transparent; color: var(--link); border: 1px solid var(--rule); }
+  .button.quiet:hover { background: #eef2f6; }
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  legend { font-family: var(--sans); font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+  label { display: flex; gap: 10px; align-items: flex-start; font-family: var(--sans); font-size: 15px; margin-bottom: 8px; }
+  input[type="checkbox"], input[type="radio"] { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+  .agree { border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 4px; }
+  .error { color: #a12d2d; font-family: var(--sans); font-size: 14px; min-height: 1.2em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Textbook Sign-In</p>
+
+  <section id="loading"><p class="muted sans">Checking whether you're signed in…</p></section>
+
+  <!-- Messages after a sign-in attempt -->
+  <section id="problem" class="card note" hidden>
+    <h2 id="problem-title">Sign-in didn't finish</h2>
+    <p id="problem-text"></p>
+  </section>
+
+  <!-- Not signed in -->
+  <section id="signed-out" hidden>
+    <h1>Save your progress across devices</h1>
+    <p>Sign in with your BYU-Idaho account, and your textbook progress follows you from your laptop to your phone and back.</p>
+    <p class="muted">You don't need to sign in to use the books. Without signing in, your progress stays saved in this browser only.</p>
+    <a class="button" id="signin-button" href="/api/auth/start">Sign in with BYU-Idaho</a>
+    <a class="button quiet back-link" href="https://benjaminpacini.com/">Back</a>
+  </section>
+
+  <!-- First time: class and consent -->
+  <section id="setup" hidden>
+    <h1>One quick step</h1>
+    <p class="sans">Signed in as <strong id="setup-name"></strong> (<span id="setup-email"></span>).</p>
+    <form id="setup-form" class="card">
+      <h2>Before we save your progress</h2>
+      <ul>
+        <li><strong>What's saved:</strong> your name, your BYU-Idaho email, the classes you pick below, and your progress in the textbooks (practice and reading).</li>
+        <li><strong>Who can see it:</strong> you and Brother Pacini. No one else. It isn't sent to Canvas.</li>
+        <li><strong>Why:</strong> so your progress follows you to any device, and so you can send Brother Pacini a link to your progress when an assignment asks for it.</li>
+      </ul>
+      <fieldset>
+        <legend>Which of these classes are you taking?</legend>
+        <label><input type="checkbox" name="course" value="ECON 150"> ECON 150, Principles of Microeconomics</label>
+        <label><input type="checkbox" name="course" value="EDCOR 310"> EDCOR 310, Educational Psychology and Human Development</label>
+        <p class="muted sans">Taking neither? Leave both unchecked.</p>
+      </fieldset>
+      <fieldset id="term-set">
+        <legend>Semester</legend>
+      </fieldset>
+      <div class="agree">
+        <label><input type="checkbox" id="agree"> I understand that Brother Pacini can see my textbook progress.</label>
+      </div>
+      <p class="error" id="setup-error" role="alert"></p>
+      <button class="button" type="submit">Save and continue</button>
+    </form>
+  </section>
+
+  <!-- Signed in and set up -->
+  <section id="signed-in" hidden>
+    <h1>You're signed in</h1>
+    <div class="card">
+      <p class="sans"><strong id="in-name"></strong><br><span class="muted" id="in-email"></span></p>
+      <p class="sans" id="in-courses"></p>
+      <p class="muted sans">Your progress in both textbooks is saved to your account and follows you to any device where you sign in.</p>
+      <button class="button quiet" type="button" id="change-class">Change class or semester</button>
+      <button class="button quiet" type="button" id="signout">Sign out</button>
+    </div>
+    <a class="button back-link" href="https://benjaminpacini.com/">Back to the book</a>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  const ALLOWED = ["benjaminpacini.com", "www.benjaminpacini.com", "learning.benjaminpacini.com", "econ.benjaminpacini.com"];
+  const returnTo = (() => {
+    try {
+      const url = new URL(params.get("return") || "");
+      if (url.protocol === "https:" && ALLOWED.includes(url.hostname)) return url.href;
+    } catch (e) { /* fall through */ }
+    return null;
+  })();
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => { for (const s of ["loading", "signed-out", "setup", "signed-in"]) $(s).hidden = s !== id; };
+
+  for (const link of document.querySelectorAll(".back-link")) {
+    if (returnTo) link.href = returnTo;
+    link.textContent = returnTo && !/^https:\/\/(www\.)?benjaminpacini\.com\/(signin\/)?$/.test(returnTo) ? "Back to the book" : "Back";
+  }
+  $("signin-button").href = "/api/auth/start" + (returnTo ? "?return=" + encodeURIComponent(returnTo) : "");
+
+  const PROBLEMS = {
+    not_byui: ["That wasn't a BYU-Idaho account",
+      "Progress is saved only for BYU-Idaho accounts. You can still use the whole book, and your progress stays saved in this browser. To save it across devices, sign in again and pick your @byui.edu account."],
+    cancelled: ["Sign-in was cancelled", "Nothing was saved. You can try again whenever you like."],
+    expired: ["Sign-in took too long", "Please try again."],
+    failed: ["Sign-in didn't finish", "Something went wrong on our end. Please try again in a minute. If it keeps happening, use the Report a Problem button in the book."],
+    not_configured: ["Sign-in isn't turned on yet", "Your progress is still saved in this browser. Check back soon."]
+  };
+  const problem = PROBLEMS[params.get("error")];
+  if (problem) {
+    $("problem-title").textContent = problem[0];
+    $("problem-text").textContent = problem[1];
+    $("problem").hidden = false;
+  }
+
+  // Semester choices: this one and the next (BYU-Idaho: Winter, Spring, Fall).
+  function terms() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    if (month <= 4) return ["Winter " + year, "Spring " + year];
+    if (month <= 7) return ["Spring " + year, "Fall " + year];
+    return ["Fall " + year, "Winter " + (year + 1)];
+  }
+
+  function fillSetup(me) {
+    $("setup-name").textContent = me.name;
+    $("setup-email").textContent = me.email;
+    const saved = me.courses || [];
+    const set = $("term-set");
+    set.querySelectorAll("label").forEach((l) => l.remove());
+    const choices = terms();
+    const savedTerm = saved[0] && saved[0].term;
+    if (savedTerm && !choices.includes(savedTerm)) choices.unshift(savedTerm);
+    choices.forEach((term, index) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio"; input.name = "term"; input.value = term;
+      input.checked = savedTerm ? term === savedTerm : index === 0;
+      label.append(input, " " + term);
+      set.append(label);
+    });
+    document.querySelectorAll('input[name="course"]').forEach((box) => {
+      box.checked = saved.some((c) => c.course === box.value);
+    });
+    $("agree").checked = !me.needsSetup;
+    show("setup");
+  }
+
+  function fillSignedIn(me) {
+    $("in-name").textContent = me.name;
+    $("in-email").textContent = me.email;
+    const list = (me.courses || []).map((c) => c.course + ", " + c.term);
+    $("in-courses").textContent = list.length ? "Classes: " + list.join("; ") : "Classes: none picked";
+    show("signed-in");
+  }
+
+  let me = null;
+  fetch("/api/auth/me", { credentials: "include" })
+    .then((r) => r.json())
+    .then((data) => {
+      me = data;
+      if (!me.signedIn) return show("signed-out");
+      if (me.needsSetup || params.get("setup")) return fillSetup(me);
+      fillSignedIn(me);
+    })
+    .catch(() => show("signed-out"));
+
+  $("setup-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("setup-error").textContent = "";
+    const courses = Array.from(document.querySelectorAll('input[name="course"]:checked'), (b) => b.value);
+    const term = (document.querySelector('input[name="term"]:checked') || {}).value;
+    if (!$("agree").checked) { $("setup-error").textContent = "Please check the box to show you've read who can see your progress."; return; }
+    try {
+      const response = await fetch("/api/auth/setup", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courses, term, agreed: true })
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not save.");
+      if (returnTo) { location.href = returnTo; return; }
+      me.courses = body.courses; me.needsSetup = false;
+      history.replaceState(null, "", location.pathname);
+      fillSignedIn(me);
+    } catch (error) {
+      $("setup-error").textContent = /^[A-Z]/.test(error.message) ? error.message : "That didn't save. Please try again.";
+    }
+  });
+
+  $("change-class").addEventListener("click", () => fillSetup(me));
+  $("signout").addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/signout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" });
+    } catch (e) { /* show signed out regardless */ }
+    me = { signedIn: false };
+    $("problem").hidden = true;
+    show("signed-out");
+  });
+})();
+</script>
+</body>
+</html>

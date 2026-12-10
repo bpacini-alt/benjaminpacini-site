@@ -22,3 +22,25 @@ The textbooks live in their own repositories and on their own subdomains:
 The cover thumbnails are smaller copies of each book's `build/cover-web.png`. If a cover changes, regenerate the thumbnail here too.
 
 The photo is Benjamin's Mistborn portrait, shown whole at 4:5.
+
+## Student sign-in and the student record
+
+Students can sign in with their BYU-Idaho Google account so their textbook progress follows them across devices. Progress is saved only for @byui.edu accounts. Anyone else can still read the books, with progress saved in their own browser as before.
+
+- `src/students.js` does the sign-in (Google, `/api/auth/*`) and keeps each student's record (`/api/record*`) in the `STUDENT_RECORDS_DB` database. It creates its own tables the first time it runs.
+- `site/assets/student-record.js` is the one script both textbooks load from benjaminpacini.com. It copies a book's progress keys (browser keys starting `etb:`, `textbook-reader-progress:`, or `pp:`, except `pp:session`) to the record and brings them back on other devices. For each key the newer copy wins. It never changes how a book scores anything. Reader settings (font, theme) stay per device.
+- `site/signin/` is the sign-in page: the first-time step where students pick their class and semester and confirm they know Brother Pacini can see their progress, plus "Change class" and "Sign out."
+- `site/signin/test/` is a hidden test page (not linked anywhere).
+- `site/record/` opens a submission link (`/record/?c=…`). A student's **Submit** freezes a copy of their progress and gives them a link to paste into Canvas. Only that student and the instructor addresses in `ADMIN_EMAILS` can open it.
+
+**Settings in Cloudflare (benjaminpacini-site Worker):**
+
+- Secret `GOOGLE_CLIENT_SECRET`: from the "Textbook sign-in" client in the Google Cloud project "Pacini Textbooks" (Benjamin's personal Gmail). Set it under **Settings** → top-level **Variables and Secrets**, Type **Secret**.
+- `GOOGLE_CLIENT_ID` and `ADMIN_EMAILS` are plain settings in `wrangler.jsonc` (not secrets).
+- The D1 database `student-records`, bound as `STUDENT_RECORDS_DB` in `wrangler.jsonc`.
+
+Until all three are in place, sign-in stays off and the books behave as they always have.
+
+**Google settings:** the client's only authorized redirect URI is `https://benjaminpacini.com/api/auth/callback`, so sign-in works on the live site only, not on pull-request previews. The app asks Google only for name and email and must be published ("In production").
+
+**Who sees what:** each student sees only their own record. The instructor addresses in `ADMIN_EMAILS` can open any submission link. There is no roster view yet; it will read the same tables when it's built.

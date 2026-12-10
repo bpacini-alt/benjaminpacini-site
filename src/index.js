@@ -1,3 +1,5 @@
+import { handleStudentRequest, isStudentPath } from "./students.js";
+
 const MAX_BODY_BYTES = 65536;
 const PRODUCTION_HOSTS = new Set(["benjaminpacini.com", "www.benjaminpacini.com"]);
 const REQUIRED_ACKNOWLEDGMENTS = ["grade", "schedule", "attendanceHours", "relationship"];
@@ -447,6 +449,7 @@ async function handleReviewRequest(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (isStudentPath(url.pathname)) return handleStudentRequest(request, env, url);
     if (url.pathname.startsWith("/api/review/")) return handleReviewRequest(request, env, url);
     if (url.pathname === "/api/applications") {
       if (request.method !== "POST") {
