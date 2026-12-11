@@ -41,6 +41,6 @@ Students can sign in with their BYU-Idaho Google account so their textbook progr
 
 Until all three are in place, sign-in stays off and the books behave as they always have.
 
-**Google settings:** the client's only authorized redirect URI is `https://benjaminpacini.com/api/auth/callback`, so sign-in works on the live site only, not on pull-request previews. The app asks Google only for name and email and must be published ("In production").
+**Google settings:** the Branding page lists the home page `https://benjaminpacini.com`, the privacy policy `https://benjaminpacini.com/privacy/` (linked from the landing page footer, which Google requires), and the terms `https://benjaminpacini.com/terms/`, with `benjaminpacini.com` as the authorized domain. No logo: uploading one would require Google's brand review. If the record starts saving anything new, update the privacy policy to match. The client's only authorized redirect URI is `https://benjaminpacini.com/api/auth/callback`, so sign-in works on the live site only, not on pull-request previews. The app asks Google only for name and email and must be published ("In production").
 
 **Who sees what:** each student sees only their own record. The instructor addresses in `ADMIN_EMAILS` can open any submission link. There is no roster view yet; it will read the same tables when it's built.
