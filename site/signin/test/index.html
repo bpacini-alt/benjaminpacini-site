@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign-In Test · Benjamin Pacini</title>
+<style>
+  body { margin: 0; background: #f6f7f9; color: #1a1a1a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+  main { max-width: 560px; margin: 0 auto; padding: 48px 20px; }
+  h1 { font-family: Georgia, serif; font-weight: 600; }
+  .card { background: #fff; border: 1px solid #e8ebef; border-radius: 14px; padding: 20px; margin: 16px 0; }
+  .score { font-size: 56px; font-weight: 700; color: #1a3a5c; margin: 0; }
+  button, a.button { font: inherit; font-weight: 600; background: #1a3a5c; color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; margin: 4px 6px 4px 0; cursor: pointer; text-decoration: none; display: inline-block; }
+  button.quiet { background: transparent; color: #1a3a5c; border: 1px solid #d5dbe2; }
+  #log { font-size: 13px; color: #5f6570; white-space: pre-wrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sign-in test</h1>
+  <p>A hidden page for checking that BYU-Idaho accounts can sign in and that progress follows you across devices. Students never see it.</p>
+  <ol>
+    <li>Sign in on one device and click <strong>Add a point</strong> a few times.</li>
+    <li>Open this page on a second device (or a private window) and sign in with the same account.</li>
+    <li>The score should match. Add a point there, then come back to the first device.</li>
+  </ol>
+
+  <div class="card">
+    <p id="status">Checking…</p>
+    <div id="out-controls" hidden><button id="signin">Sign in with BYU-Idaho</button></div>
+    <div id="in-controls" hidden>
+      <a class="button quiet" href="/signin/" style="background:transparent;color:#1a3a5c;border:1px solid #d5dbe2">Account page</a>
+      <button class="quiet" id="signout">Sign out</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p>Test score</p>
+    <p class="score" id="score">0</p>
+    <button id="add">Add a point</button>
+    <button class="quiet" id="sync">Save now</button>
+    <button class="quiet" id="submit">Make a submission link</button>
+    <p id="link"></p>
+  </div>
+
+  <div class="card"><div id="log"></div></div>
+</main>
+
+<script src="/assets/student-record.js" data-book="test" data-reload="off"></script>
+<script>
+(function () {
+  const KEY = "bp-test:score";
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => { $("log").textContent = new Date().toLocaleTimeString() + "  " + text + "\n" + $("log").textContent; };
+  const read = () => Number(localStorage.getItem(KEY) || 0);
+  const draw = () => { $("score").textContent = read(); };
+  draw();
+
+  function showStatus(me) {
+    $("out-controls").hidden = me.signedIn;
+    $("in-controls").hidden = !me.signedIn;
+    if (me.available === false) $("status").textContent = "Sign-in isn't available here (it only works on benjaminpacini.com once it's set up).";
+    else if (!me.signedIn) $("status").textContent = "Not signed in. The score is saved in this browser only.";
+    else if (me.needsSetup) $("status").textContent = "Signed in as " + me.email + ", but the first-time step isn't done yet, so nothing is saved. Open the account page to finish.";
+    else $("status").textContent = "Signed in as " + me.name + " (" + me.email + ")" + (me.isAdmin ? ", instructor access" : "") + ". The score is saved to your account.";
+  }
+
+  StudentRecord.ready.then((me) => { showStatus(me); log("Ready. Signed in: " + me.signedIn); draw(); });
+  document.addEventListener("studentrecord:status", (e) => { showStatus(e.detail); draw(); });
+  document.addEventListener("studentrecord:updated", () => { draw(); log("Progress arrived from your account."); });
+
+  $("signin").onclick = () => StudentRecord.signIn();
+  $("signout").onclick = async () => { await StudentRecord.signOut(); draw(); log("Signed out. Saved progress was taken off this browser."); };
+  $("add").onclick = () => { localStorage.setItem(KEY, String(read() + 1)); draw(); };
+  $("sync").onclick = async () => { await StudentRecord.syncNow(); draw(); log("Saved."); };
+  $("submit").onclick = async () => {
+    try {
+      const result = await StudentRecord.submit({ title: "Sign-in test", chapters: [{ title: "Test chapter", practice: Math.min(read() * 10, 100), reading: 100 }] });
+      $("link").innerHTML = "";
+      const a = document.createElement("a"); a.href = result.url; a.textContent = result.url;
+      $("link").append(a);
+      log("Submission link made.");
+    } catch (error) { log("Couldn't make a link: " + error.message); }
+  };
+})();
+</script>
+</body>
+</html>

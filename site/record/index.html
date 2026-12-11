@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Textbook Progress · Benjamin Pacini</title>
+<style>
+  :root { --ground: #f6f7f9; --ink: #1a1a1a; --muted: #5f6570; --rule: #e8ebef; --card: #fff; --link: #1a3a5c;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font-family: Georgia, "Times New Roman", serif; line-height: 1.55; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 72px; }
+  .eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 6px; }
+  .meta { font-family: var(--sans); font-size: 14px; color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 20px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .button { display: inline-block; font-family: var(--sans); font-weight: 600; font-size: 15px; background: var(--link); color: #fff; border-radius: 10px; padding: 11px 18px; text-decoration: none; }
+  .sans { font-family: var(--sans); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Textbook Progress</p>
+  <section id="loading"><p class="sans">Loading…</p></section>
+
+  <section id="signin" hidden>
+    <h1>Sign in to open this</h1>
+    <p>Only the student who made this link, Benjamin Pacini, and his TAs can open it.</p>
+    <a class="button" id="signin-link" href="/api/auth/start">Sign in with BYU-Idaho</a>
+  </section>
+
+  <section id="missing" hidden>
+    <h1>This link can't be opened</h1>
+    <p>Either the link is wrong, or it belongs to a different account than the one you're signed in with.</p>
+  </section>
+
+  <section id="record" hidden>
+    <h1 id="who"></h1>
+    <p class="meta" id="details"></p>
+    <div class="card" id="summary"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => { for (const s of ["loading", "signin", "missing", "record"]) $(s).hidden = s !== id; };
+  const code = new URLSearchParams(location.search).get("c") || "";
+  const BOOK_NAMES = { learning: "The Science of Learning (EDCOR 310)", econ: "Principles of Microeconomics (ECON 150)", test: "Sign-in test" };
+  $("signin-link").href = "/api/auth/start?return=" + encodeURIComponent(location.href);
+
+  const cell = (text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; return td; };
+  const pct = (value) => typeof value === "number" ? Math.round(value) + "%" : (value ?? "");
+
+  // The summary comes from the book's Mastery Tracker. If it lists chapters,
+  // show a table; otherwise show what was sent.
+  function drawSummary(summary) {
+    const box = $("summary");
+    box.textContent = "";
+    if (Array.isArray(summary.chapters) && summary.chapters.length) {
+      const table = document.createElement("table");
+      const head = document.createElement("tr");
+      for (const label of ["Chapter", "Practice", "Reading"]) { const th = document.createElement("th"); th.textContent = label; head.append(th); }
+      table.append(head);
+      for (const chapter of summary.chapters) {
+        const row = document.createElement("tr");
+        row.append(cell(chapter.title || ""), cell(pct(chapter.practice), "num"), cell(pct(chapter.reading), "num"));
+        table.append(row);
+      }
+      box.append(table);
+    } else {
+      const pre = document.createElement("pre");
+      pre.textContent = JSON.stringify(summary, null, 2);
+      box.append(pre);
+    }
+  }
+
+  fetch("/api/record/submission?c=" + encodeURIComponent(code), { credentials: "include" })
+    .then(async (response) => {
+      if (response.status === 401) return show("signin");
+      if (!response.ok) return show("missing");
+      const data = await response.json();
+      $("who").textContent = data.name;
+      const courses = (data.courses || []).map((c) => c.course + ", " + c.term).join("; ");
+      $("details").textContent = [data.email, courses, BOOK_NAMES[data.book] || data.book,
+        "Submitted " + new Date(data.submittedAt).toLocaleString()].filter(Boolean).join(" · ");
+      drawSummary(data.summary || {});
+      show("record");
+    })
+    .catch(() => show("missing"));
+})();
+</script>
+</body>
+</html>

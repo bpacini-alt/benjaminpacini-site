@@ -6,6 +6,13 @@
   "compatibility_date": "2026-09-01",
   "main": "./src/index.js",
   "previews": {},
+  // Student sign-in (see README.md, "Student sign-in"). The Google client secret
+  // is a Cloudflare secret (GOOGLE_CLIENT_SECRET), never stored here.
+  "vars": {
+    "GOOGLE_CLIENT_ID": "532892701845-t53j59vv38f8bsn4dhtqo69u4tqviid9.apps.googleusercontent.com",
+    // Benjamin and his TAs: may open any student's submission link. Comma-separated.
+    "ADMIN_EMAILS": "pacinib@byui.edu"
+  },
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
@@ -17,6 +24,11 @@
       "database_name": "ta-applications-prod",
       "database_id": "b3c92410-2de7-4826-a220-eba399cd5f20",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "STUDENT_RECORDS_DB",
+      "database_name": "student-records",
+      "database_id": "4e49be4b-1aa8-4248-a71f-013158dfd201"
     }
   ]
 }
