@@ -29,9 +29,9 @@ Students can sign in with their BYU-Idaho Google account so their textbook progr
 
 - `src/students.js` does the sign-in (Google, `/api/auth/*`) and keeps each student's record (`/api/record*`) in the `STUDENT_RECORDS_DB` database. It creates its own tables the first time it runs.
 - `site/assets/student-record.js` is the one script both textbooks load from benjaminpacini.com. It copies a book's progress keys (browser keys starting `etb:`, `textbook-reader-progress:`, or `pp:`, except `pp:session`) to the record and brings them back on other devices. For each key the newer copy wins. It never changes how a book scores anything. Reader settings (font, theme) stay per device.
-- `site/signin/` is the sign-in page: the first-time step where students pick their class and semester and confirm they know Brother Pacini can see their progress, plus "Change class" and "Sign out."
+- `site/signin/` is the sign-in page: the first-time step where students pick their class and semester and confirm they know Brother Pacini and his TAs can see their progress, plus "Change class" and "Sign out."
 - `site/signin/test/` is a hidden test page (not linked anywhere).
-- `site/record/` opens a submission link (`/record/?c=…`). A student's **Submit** freezes a copy of their progress and gives them a link to paste into Canvas. Only that student and the instructor addresses in `ADMIN_EMAILS` can open it.
+- `site/record/` opens a submission link (`/record/?c=…`). A student's **Submit** freezes a copy of their progress and gives them a link to paste into Canvas. Only that student and the addresses in `ADMIN_EMAILS` (Benjamin and his TAs) can open it.
 
 **Settings in Cloudflare (benjaminpacini-site Worker):**
 
@@ -43,4 +43,4 @@ Until all three are in place, sign-in stays off and the books behave as they alw
 
 **Google settings:** the Branding page lists the home page `https://benjaminpacini.com`, the privacy policy `https://benjaminpacini.com/privacy/` (linked from the landing page footer, which Google requires), and the terms `https://benjaminpacini.com/terms/`, with `benjaminpacini.com` as the authorized domain. No logo: uploading one would require Google's brand review. If the record starts saving anything new, update the privacy policy to match. The client's only authorized redirect URI is `https://benjaminpacini.com/api/auth/callback`, so sign-in works on the live site only, not on pull-request previews. The app asks Google only for name and email and must be published ("In production").
 
-**Who sees what:** each student sees only their own record. The instructor addresses in `ADMIN_EMAILS` can open any submission link. There is no roster view yet; it will read the same tables when it's built.
+**Who sees what:** each student sees only their own record. The addresses in `ADMIN_EMAILS` (Benjamin and his TAs; the privacy policy tells students TAs can see their progress) can open any submission link. When TAs change, update the list. There is no roster view yet; it will read the same tables when it's built.

@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID      text variable in wrangler.jsonc (not a secret)
 //   GOOGLE_CLIENT_SECRET  Cloudflare secret, never in this repository
 //   ADMIN_EMAILS          text variable in wrangler.jsonc: comma-separated
-//                         instructor addresses that may open any submission
+//                         addresses (Benjamin and his TAs) that may open any submission
 //   STUDENT_RECORDS_DB    D1 binding in wrangler.jsonc
 
 const STUDENT_DOMAIN = "byui.edu";
@@ -451,7 +451,7 @@ async function handleRecord(request, env, url) {
 }
 
 // Freezes a copy of the student's progress and returns a private link they can
-// paste into Canvas. Only that student and the instructor can open it.
+// paste into Canvas. Only that student, Benjamin, and his TAs (ADMIN_EMAILS) can open it.
 async function handleSubmit(request, env, url) {
   if (!isConfigured(env)) return json(request, { error: "not_configured" }, 503);
   const book = bookFrom(url);
