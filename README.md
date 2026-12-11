@@ -29,7 +29,7 @@ Students can sign in with their BYU-Idaho Google account so their textbook progr
 
 - `src/students.js` does the sign-in (Google, `/api/auth/*`) and keeps each student's record (`/api/record*`) in the `STUDENT_RECORDS_DB` database. It creates its own tables the first time it runs.
 - `site/assets/student-record.js` is the one script both textbooks load from benjaminpacini.com. It copies a book's progress keys (browser keys starting `etb:`, `textbook-reader-progress:`, or `pp:`, except `pp:session`) to the record and brings them back on other devices. For each key the newer copy wins. It never changes how a book scores anything. Reader settings (font, theme) stay per device.
-- `site/signin/` is the sign-in page: the first-time step where students pick their class and semester and confirm they know Brother Pacini and his TAs can see their progress, plus "Change class" and "Sign out."
+- `site/signin/` is the sign-in page: the first-time step where students pick their class and semester and confirm they know Benjamin Pacini and his TAs can see their progress, plus "Change class" and "Sign out."
 - `site/signin/test/` is a hidden test page (not linked anywhere).
 - `site/record/` opens a submission link (`/record/?c=…`). A student's **Submit** freezes a copy of their progress and gives them a link to paste into Canvas. Only that student and the addresses in `ADMIN_EMAILS` (Benjamin and his TAs) can open it.
 
