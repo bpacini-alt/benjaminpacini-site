@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Check Progress Files · Benjamin Pacini</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a3a5c'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EBP%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --ground: #f6f7f9; --ink: #1a1a1a; --muted: #5f6570; --rule: #e3e7ec; --card: #fff; --accent: #1a3a5c;
+    --ok: #1f6b44; --ok-bg: #e4f2ea; --warn: #8a4b0f; --warn-bg: #fff6ea; --bad: #9b2c2c; --bad-bg: #fbeeee;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-family: Georgia, serif; font-weight: 600; font-size: 30px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .drop { display: block; border: 2px dashed #c3ccd6; border-radius: 14px; background: var(--card); padding: 28px; text-align: center; cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: #eef3f8; }
+  .drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  .drop input { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 10px; }
+  .bar .count { color: var(--muted); margin-right: auto; }
+  .startrow { margin: 14px 0 0; }
+  .start { font-weight: 600; font-size: 13px; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+  .start input { font: 13.5px var(--sans); padding: 6px 8px; border: 1px solid #d5dbe2; border-radius: 8px; }
+  button { font: 600 13.5px var(--sans); border: 1px solid #d5dbe2; background: var(--card); color: var(--accent); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { background: #eef3f8; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: #fafbfc; position: sticky; top: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.student { cursor: pointer; }
+  tr.student:hover td { background: #fafbfc; }
+  .who { font-weight: 700; }
+  .small { color: var(--muted); font-size: 12.5px; }
+  .chip { display: inline-block; border-radius: 99px; padding: 2px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; margin: 0 4px 3px 0; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .bad { background: var(--bad-bg); color: var(--bad); }
+  .detail td { background: #fbfcfd; }
+  .detail ol { margin: 4px 0 4px 18px; padding: 0; }
+  .detail li { margin-bottom: 10px; }
+  .detail .checks { margin: 4px 0 0; padding-left: 18px; }
+  .detail .chapters { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .problems { margin: 12px 0; color: var(--bad); }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 18px; max-width: 900px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Check Progress Files</h1>
+  <p class="sub">For Benjamin Pacini and his TAs. Drop in the progress files students upload to Canvas from My Data: single files, or the zip from Canvas's <b> Download Submissions</b>. Files are grouped by student and checked against each other. Nothing is uploaded; everything stays in this browser.</p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="pick" multiple accept=".json,.zip,application/json,application/zip">
+    <strong>Drop files or a Canvas zip here</strong>
+    <span class="small">or click to choose them</span>
+  </label>
+
+  <p class="startrow"><label class="start">Semester started <input type="date" id="start"></label> <span class="small">Answers dated earlier get flagged, such as work from someone who took the course before.</span></p>
+
+  <div class="problems" id="problems" hidden></div>
+
+  <div id="results" hidden>
+    <div class="bar">
+      <span class="count" id="count"></span>
+      <button type="button" id="csv">Download table (CSV)</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr>
+          <th>Student</th><th>Book</th><th>Files</th><th>Checks</th>
+          <th class="num">Practice</th><th class="num">Reading</th><th class="num">Homework done</th><th class="num">Mastered</th>
+          <th class="num">Mini Paninis</th><th class="num">Answers</th><th>Last activity</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Numbers come from each student's most recent file; a file that was edited shows — instead, since its numbers can't be trusted. Click a student to see every file and what was checked. <b> Sealed </b>means the file hasn't been edited since it was exported. <b> Edited import </b>means the student once combined a file that had been edited, so their progress may include changes made by hand. <b> Shares answers </b>means identical answers, to the millisecond, appear in two students' files: one turned in or combined the other's work. <b> Device also in </b>means two students' files include work from the same browser. Set <b> Semester started </b>to flag work dated earlier, such as a file from someone who took the course before. Week-to-week checks compare each file with the one before it: answers dated before the earlier file should already be in it, unless the student combined a file from another device in between (that shows as an explained note, not a warning).</p>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  /* Must match the textbooks' mydata/my-data.js (FORMAT, SALT, canonical, sealOf). */
+  const FORMAT = 'pacini-textbook-progress';
+  const SALT = 'pacini-textbooks|my-data-seal|v1';
+  const BOOKS = {learning: 'Learning (EDCOR 310)', econ: 'Econ 150'};
+  const SLACK_MS = 5 * 60 * 1000;
+
+  function canonical(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().filter(k => value[k] !== undefined)
+        .map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+    }
+    return JSON.stringify(value === undefined ? null : value);
+  }
+  async function sealOf(file) {
+    const {seal, ...rest} = file;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALT + canonical(rest)));
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /* ---------- reading files and Canvas zips ---------- */
+
+  async function unzip(blob) {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(buf.buffer);
+    let end = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) throw new Error('not a zip');
+    const count = view.getUint16(end + 10, true);
+    let p = view.getUint32(end + 16, true);
+    const out = [];
+    for (let n = 0; n < count; n++) {
+      if (view.getUint32(p, true) !== 0x02014b50) break;
+      const method = view.getUint16(p + 10, true);
+      const size = view.getUint32(p + 20, true);
+      const nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
+      const local = view.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      if (name.endsWith('/') || !/\.json$/i.test(name)) continue;
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      const data = buf.subarray(start, start + size);
+      let text;
+      if (method === 0) text = new TextDecoder().decode(data);
+      else if (method === 8) text = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      else continue;
+      out.push({name: name.split('/').pop(), text});
+    }
+    return out;
+  }
+
+  // Canvas names downloaded submissions like "lastfirst_LATE_12345_67890_original name.json".
+  function canvasInfo(fileName) {
+    const m = fileName.match(/^([a-z]+)_(?:late_)?(\d+)_(\d+)_/i);
+    return m ? {key: `${m[1]}_${m[2]}`, label: m[1], late: /_late_/i.test(fileName)} : null;
+  }
+
+  /* ---------- checking ---------- */
+
+  const isAnswer = entry => Array.isArray(entry) && entry[7] !== 'i';
+  const id = entry => JSON.stringify(entry);
+  const fmt = t => t ? new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '—';
+  const day = t => t ? new Date(t).toLocaleDateString([], {month: 'short', day: 'numeric'}) : '';
+
+  async function examine(fileName, text) {
+    let file;
+    try { file = JSON.parse(text); } catch { return {error: `${fileName}: not readable as a progress file.`}; }
+    if (!file || file.format !== FORMAT) return {error: `${fileName}: not a My Data progress file.`};
+    const sealed = typeof file.seal === 'string' && file.seal === await sealOf(file);
+    const exported = Date.parse(file.exportedAt) || 0;
+    const entries = Array.isArray(file.log?.entries) ? file.log.entries : [];
+    const answers = entries.filter(isAnswer);
+    const future = answers.filter(e => Number(e[0]) > exported + SLACK_MS).length;
+    const canvas = canvasInfo(fileName);
+    return {fileName, file, sealed, exported, entries, answers, future, canvas,
+      student: canvas?.key || (file.name ? 'name:' + file.name.trim().toLowerCase() : 'file:' + fileName),
+      label: file.name || canvas?.label || fileName};
+  }
+
+  // Compare each of a student's files with the one before it.
+  function compare(prev, cur, ctx = {shared: new Set(), start: 0}) {
+    const notes = [];
+    const before = new Set(prev.entries.map(id));
+    const combines = cur.entries.filter(e => e[7] === 'i' && Number(e[0]) > prev.exported && Number(e[0]) <= cur.exported + SLACK_MS);
+    const appeared = cur.answers.filter(e => Number(e[0]) <= prev.exported && !before.has(id(e)));
+    // A combine explains older answers only if they're this student's own: not in another student's files, not from before the semester.
+    const suspect = appeared.filter(e => ctx.shared.has(id(e)) || (ctx.start && Number(e[0]) < ctx.start));
+    const plain = appeared.filter(e => !suspect.includes(e));
+    if (plain.length) {
+      if (combines.length) notes.push({tone: 'ok', text: `${plain.length} older answer${plain.length === 1 ? '' : 's'} arrived from another device (combined ${combines.map(e => day(e[0])).join(', ')}).`});
+      else notes.push({tone: 'bad', text: `${plain.length} answer${plain.length === 1 ? ' is' : 's are'} dated before the previous file (${fmt(prev.exported)}) but weren't in it, and no combine explains them.`});
+    }
+    if (suspect.length) notes.push({tone: 'bad', text: `${suspect.length} older answer${suspect.length === 1 ? '' : 's'} came in after the previous file and ${suspect.length === 1 ? 'is' : 'are'} also in another student's files or from before the semester (see the flags above).`});
+    const now = new Set(cur.entries.map(id));
+    const oldest = cur.entries.length ? Number(cur.entries[0][0]) : Infinity;
+    const missing = prev.answers.filter(e => !now.has(id(e)) && Number(e[0]) >= oldest).length;
+    if (missing) notes.push({tone: 'warn', text: `${missing} answer${missing === 1 ? '' : 's'} from the previous file ${missing === 1 ? 'is' : 'are'} missing (progress deleted, or this came from a different device).`});
+    const pPrev = prev.file.summary?.practicePercent ?? 0, pCur = cur.file.summary?.practicePercent ?? 0;
+    if (pCur < pPrev) notes.push({tone: 'warn', text: `Practice went down from ${pPrev}% to ${pCur}%.`});
+    if (!notes.length) notes.push({tone: 'ok', text: 'Consistent with the previous file.'});
+    return notes;
+  }
+
+  // Canvas names look like "lovelaceada": does the name typed in the file fit it, in either order?
+  function sameName(canvasLabel, typed) {
+    const parts = typed.toLowerCase().normalize('NFD').replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean);
+    if (!parts.length) return false;
+    const want = canvasLabel.toLowerCase();
+    const first = parts[0], last = parts[parts.length - 1];
+    return want === last + first || want === first + last || want === parts.join('') || want === [...parts].reverse().join('');
+  }
+
+  /* ---------- page ---------- */
+
+  const all = [];          // examined files
+  const problems = [];
+  const $ = id => document.getElementById(id);
+
+  function groups() {
+    const map = new Map();
+    for (const item of all) {
+      const key = `${item.student}|${item.file.book}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(item);
+    }
+    const start = Date.parse($('start').value || '') || 0;
+    const base = [...map.entries()].map(([key, files]) => {
+      files.sort((a, b) => a.exported - b.exported);
+      const names = files.map(f => f.file.name).filter(Boolean);
+      const latest = files[files.length - 1];
+      const inFile = names.length ? names[names.length - 1] : null;
+      // Canvas says who turned the file in; the name typed in My Data is the student's own label.
+      if (latest.canvas) {
+        const match = inFile && sameName(latest.canvas.label, inFile);
+        return {key, files, latest, label: match ? inFile : `${latest.canvas.label} (Canvas)`, nameNote: inFile && !match ? inFile : null};
+      }
+      return {key, files, latest, label: inFile || latest.label, nameNote: null};
+    });
+    // Every answer and every device, and which students' files they appear in.
+    const answerOwners = new Map(), deviceOwners = new Map();
+    for (const g of base) {
+      g.answerIds = new Set(g.files.flatMap(f => f.answers.map(id)));
+      g.devices = new Set(g.files.flatMap(f => [f.file.device, ...(Array.isArray(f.file.devices) ? f.file.devices : [])]).filter(Boolean));
+      g.ownDevices = new Set(g.files.map(f => f.file.device).filter(Boolean));
+      g.combinedFrom = new Set(g.files.flatMap(f => f.entries.filter(e => e[7] === 'i').map(e => (String(e[4]).match(/from device ([a-f0-9]{16})/) || [])[1])).filter(Boolean));
+      for (const a of g.answerIds) { if (!answerOwners.has(a)) answerOwners.set(a, new Set()); answerOwners.get(a).add(g); }
+      for (const d of g.devices) { if (!deviceOwners.has(d)) deviceOwners.set(d, new Set()); deviceOwners.get(d).add(g); }
+    }
+    const list = base.map(g => {
+      const {files, latest} = g;
+      const flags = [];
+      g.sharedWith = new Map();
+      const shared = new Set();
+      for (const a of g.answerIds) {
+        for (const other of answerOwners.get(a)) {
+          if (other === g) continue;
+          shared.add(a);
+          g.sharedWith.set(other, (g.sharedWith.get(other) || 0) + 1);
+        }
+      }
+      g.deviceWith = new Set();
+      for (const d of g.devices) for (const other of deviceOwners.get(d)) if (other !== g) g.deviceWith.add(other);
+      g.preStart = start ? [...g.answerIds].filter(a => Number(JSON.parse(a)[0]) < start).length : 0;
+      if (files.some(f => !f.sealed)) flags.push({tone: 'bad', text: 'Edited file'});
+      else flags.push({tone: 'ok', text: 'Sealed'});
+      if (latest.file.includesEditedImport) flags.push({tone: 'bad', text: 'Edited import'});
+      if (files.some(f => f.future)) flags.push({tone: 'bad', text: 'Answers dated after export'});
+      for (const [other, n] of g.sharedWith) flags.push({tone: 'bad', text: `Shares ${n} answer${n === 1 ? '' : 's'} with ${other.label}`});
+      for (const other of g.deviceWith) if (!g.sharedWith.has(other)) flags.push({tone: 'warn', text: `Device also in ${other.label}'s files`});
+      if (g.nameNote) flags.push({tone: 'warn', text: `Name in file: ${g.nameNote}`});
+      if (g.preStart) flags.push({tone: 'bad', text: `${g.preStart} answer${g.preStart === 1 ? '' : 's'} from before the semester`});
+      const weekly = files.slice(1).map((f, i) => compare(files[i], f, {shared, start}));
+      if (weekly.some(notes => notes.some(n => n.tone === 'bad'))) flags.push({tone: 'bad', text: 'Unexplained backdating'});
+      else if (weekly.some(notes => notes.some(n => n.tone === 'warn'))) flags.push({tone: 'warn', text: 'See details'});
+      return {...g, flags, weekly};
+    });
+    return list.sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  function cell(text, cls) { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text; return td; }
+  function chip({tone, text}) { const s = document.createElement('span'); s.className = `chip ${tone}`; s.textContent = text; return s; }
+
+  function render() {
+    $('problems').hidden = !problems.length;
+    $('problems').textContent = problems.length ? 'Skipped: ' + problems.join(' ') : '';
+    $('results').hidden = !all.length;
+    const rows = $('rows');
+    rows.replaceChildren();
+    const list = groups();
+    $('count').textContent = `${list.length} student record${list.length === 1 ? '' : 's'} from ${all.length} file${all.length === 1 ? '' : 's'}`;
+    for (const g of list) {
+      // An edited file's numbers can't be trusted, so they don't go in the table.
+      const s = g.latest.sealed ? (g.latest.file.summary || {}) : {};
+      const n = v => g.latest.sealed ? String(v ?? 0) : '—';
+      const last = Math.max(0, ...g.latest.answers.map(e => Number(e[0]) || 0));
+      const tr = document.createElement('tr');
+      tr.className = 'student';
+      const who = document.createElement('td');
+      who.innerHTML = '<div class="who"></div><div class="small"></div>';
+      who.firstChild.textContent = g.label;
+      who.lastChild.textContent = g.latest.canvas ? 'from Canvas' : g.latest.fileName;
+      const checks = document.createElement('td');
+      g.flags.forEach(f => checks.append(chip(f)));
+      tr.append(who, cell(BOOKS[g.latest.file.book] || g.latest.file.book || '?'), cell(String(g.files.length), 'num'), checks,
+        cell(g.latest.sealed ? `${s.practicePercent ?? 0}%` : '—', 'num'), cell(g.latest.sealed ? `${s.readingPercent ?? 0}%` : '—', 'num'),
+        cell(n(s.chaptersHomeworkComplete), 'num'), cell(n(s.chaptersMastered), 'num'),
+        cell(n(s.miniPaninis), 'num'), cell(n(g.latest.answers.length), 'num'), cell(last && g.latest.sealed ? fmt(last) : '—'));
+      const detail = document.createElement('tr');
+      detail.className = 'detail';
+      detail.hidden = true;
+      const td = document.createElement('td');
+      td.colSpan = 11;
+      const about = [];
+      for (const [other, n] of g.sharedWith) {
+        const took = [...g.combinedFrom].some(d => other.ownDevices.has(d) && !g.ownDevices.has(d));
+        const gave = [...other.combinedFrom].some(d => g.ownDevices.has(d) && !other.ownDevices.has(d));
+        const who = took ? ` This student combined a file from ${other.label}'s device, so the work most likely started with ${other.label}.`
+          : gave ? ` ${other.label} combined a file from this student's device, so the work most likely started here.`
+          : ' Nothing shows which of them was the source.';
+        about.push(`${n} answer${n === 1 ? '' : 's'} in these files also appear, to the same millisecond, in ${other.label}'s files. Two people don't produce identical answers at the same instant, so one of them turned in or combined the other's work.${who}`);
+      }
+      for (const other of g.deviceWith) about.push(`Work from a device that also appears in ${other.label}'s files${g.sharedWith.has(other) ? '' : ' (no shared answers; a shared or borrowed computer is one innocent explanation)'}.`);
+      if (g.nameNote) about.push(`Canvas says ${g.label.replace(' (Canvas)', '')} turned this in, but the name typed in the file is “${g.nameNote}.”`);
+      if (g.preStart) about.push(`${g.preStart} answer${g.preStart === 1 ? ' is' : 's are'} dated before the semester started, for example work from a student who took the course earlier.`);
+      if (about.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'checks';
+        for (const text of about) { const li = document.createElement('li'); li.append(chip({tone: 'bad', text: 'Flag'}), document.createTextNode(text)); ul.append(li); }
+        td.append(ul);
+      }
+      const devicesLine = document.createElement('div');
+      devicesLine.className = 'chapters';
+      devicesLine.textContent = `Devices in these files: ${[...g.devices].map(d => d.slice(0, 6)).join(', ') || 'none recorded'}`;
+      td.append(devicesLine);
+      const ol = document.createElement('ol');
+      g.files.forEach((f, i) => {
+        const li = document.createElement('li');
+        const head = document.createElement('div');
+        head.innerHTML = '<b></b> <span class="small"></span>';
+        head.firstChild.textContent = `Exported ${fmt(f.exported)}`;
+        head.lastChild.textContent = `${f.fileName}${f.canvas?.late ? ' (late)' : ''}`;
+        const ul = document.createElement('ul');
+        ul.className = 'checks';
+        const add = note => { const item = document.createElement('li'); item.append(chip({tone: note.tone, text: note.tone === 'ok' ? 'OK' : note.tone === 'warn' ? 'Note' : 'Flag'}), document.createTextNode(note.text)); ul.append(item); };
+        add(f.sealed ? {tone: 'ok', text: 'Seal intact.'} : {tone: 'bad', text: 'Seal broken: this file was edited after it was exported.'});
+        if (f.file.includesEditedImport) add({tone: 'bad', text: `Includes an edited import (since ${fmt(Date.parse(f.file.includesEditedImport.since))}).`});
+        if (f.future) add({tone: 'bad', text: `${f.future} answer${f.future === 1 ? ' is' : 's are'} dated after the file was exported.`});
+        if (i > 0) g.weekly[i - 1].forEach(add);
+        const fs = f.file.summary || {};
+        const chapters = document.createElement('div');
+        chapters.className = 'chapters';
+        chapters.textContent = (fs.chapters || []).filter(c => c.practice?.percent || c.reading?.percent)
+          .map(c => `Ch ${c.chapter}: practice ${c.practice?.percent ?? 0}%, reading ${c.reading?.percent ?? 0}%`).join(' · ') || 'No chapter progress yet.';
+        li.append(head, ul, chapters);
+        ol.append(li);
+      });
+      td.append(ol);
+      detail.append(td);
+      tr.addEventListener('click', () => { detail.hidden = !detail.hidden; });
+      rows.append(tr, detail);
+    }
+  }
+
+  async function take(fileList) {
+    for (const f of fileList) {
+      try {
+        if (/\.zip$/i.test(f.name) || f.type === 'application/zip') {
+          for (const inner of await unzip(f)) await add(inner.name, inner.text);
+        } else {
+          await add(f.name, await f.text());
+        }
+      } catch (error) {
+        problems.push(`${f.name}: couldn't be read.`);
+      }
+    }
+    render();
+  }
+  async function add(name, text) {
+    const item = await examine(name, text);
+    if (item.error) { problems.push(item.error); return; }
+    if (all.some(x => x.file.seal && x.file.seal === item.file.seal && x.fileName === item.fileName)) return;
+    all.push(item);
+  }
+
+  const startInput = $('start');
+  try { startInput.value = localStorage.getItem('check-semester-start') || ''; } catch {}
+  startInput.addEventListener('change', () => { try { localStorage.setItem('check-semester-start', startInput.value); } catch {} render(); });
+
+  const drop = $('drop');
+  $('pick').addEventListener('change', e => { take([...e.target.files]); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => take([...e.dataTransfer.files]));
+  $('clear').addEventListener('click', () => { all.length = 0; problems.length = 0; render(); });
+  $('csv').addEventListener('click', () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['Student', 'Book', 'Files', 'Checks', 'Practice %', 'Reading %', 'Homework done', 'Mastered', 'Mini Paninis', 'Answers', 'Last export'].map(q).join(',')];
+    for (const g of groups()) {
+      const s = g.latest.sealed ? (g.latest.file.summary || {}) : {};
+      lines.push([g.label, BOOKS[g.latest.file.book] || g.latest.file.book, g.files.length, g.flags.map(f => f.text).join('; '),
+        s.practicePercent ?? 0, s.readingPercent ?? 0, s.chaptersHomeworkComplete ?? 0, s.chaptersMastered ?? 0, s.miniPaninis ?? 0,
+        g.latest.answers.length, new Date(g.latest.exported).toISOString()].map(q).join(','));
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], {type: 'text/csv'}));
+    a.download = `Progress check ${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  });
+
+  window.CheckPage = {examine, compare, unzip};
+})();
+</script>
+</body>
+</html>
