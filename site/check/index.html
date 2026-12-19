@@ -21,6 +21,9 @@
   .drop input { display: none; }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 10px; }
   .bar .count { color: var(--muted); margin-right: auto; }
+  .startrow { margin: 14px 0 0; }
+  .start { font-weight: 600; font-size: 13px; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+  .start input { font: 13.5px var(--sans); padding: 6px 8px; border: 1px solid #d5dbe2; border-radius: 8px; }
   button { font: 600 13.5px var(--sans); border: 1px solid #d5dbe2; background: var(--card); color: var(--accent); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
   button:hover { background: #eef3f8; }
   .card { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; overflow-x: auto; }
@@ -57,6 +60,8 @@
     <span class="small">or click to choose them</span>
   </label>
 
+  <p class="startrow"><label class="start">Semester started <input type="date" id="start"></label> <span class="small">Answers dated earlier get flagged, such as work from someone who took the course before.</span></p>
+
   <div class="problems" id="problems" hidden></div>
 
   <div id="results" hidden>
@@ -75,7 +80,7 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <p class="note">Numbers come from each student's most recent file; a file that was edited shows — instead, since its numbers can't be trusted. Click a student to see every file and what was checked. <b> Sealed </b>means the file hasn't been edited since it was exported. <b> Edited import </b>means the student once combined a file that had been edited, so their progress may include changes made by hand. Week-to-week checks compare each file with the one before it: answers dated before the earlier file should already be in it, unless the student combined a file from another device in between (that shows as an explained note, not a warning).</p>
+    <p class="note">Numbers come from each student's most recent file; a file that was edited shows — instead, since its numbers can't be trusted. Click a student to see every file and what was checked. <b> Sealed </b>means the file hasn't been edited since it was exported. <b> Edited import </b>means the student once combined a file that had been edited, so their progress may include changes made by hand. <b> Shares answers </b>means identical answers, to the millisecond, appear in two students' files: one turned in or combined the other's work. <b> Device also in </b>means two students' files include work from the same browser. Set <b> Semester started </b>to flag work dated earlier, such as a file from someone who took the course before. Week-to-week checks compare each file with the one before it: answers dated before the earlier file should already be in it, unless the student combined a file from another device in between (that shows as an explained note, not a warning).</p>
   </div>
 </main>
 
@@ -164,15 +169,19 @@
   }
 
   // Compare each of a student's files with the one before it.
-  function compare(prev, cur) {
+  function compare(prev, cur, ctx = {shared: new Set(), start: 0}) {
     const notes = [];
     const before = new Set(prev.entries.map(id));
     const combines = cur.entries.filter(e => e[7] === 'i' && Number(e[0]) > prev.exported && Number(e[0]) <= cur.exported + SLACK_MS);
     const appeared = cur.answers.filter(e => Number(e[0]) <= prev.exported && !before.has(id(e)));
-    if (appeared.length) {
-      if (combines.length) notes.push({tone: 'ok', text: `${appeared.length} older answer${appeared.length === 1 ? '' : 's'} arrived from another device (combined ${combines.map(e => day(e[0])).join(', ')}).`});
-      else notes.push({tone: 'bad', text: `${appeared.length} answer${appeared.length === 1 ? ' is' : 's are'} dated before the previous file (${fmt(prev.exported)}) but weren't in it, and no combine explains them.`});
+    // A combine explains older answers only if they're this student's own: not in another student's files, not from before the semester.
+    const suspect = appeared.filter(e => ctx.shared.has(id(e)) || (ctx.start && Number(e[0]) < ctx.start));
+    const plain = appeared.filter(e => !suspect.includes(e));
+    if (plain.length) {
+      if (combines.length) notes.push({tone: 'ok', text: `${plain.length} older answer${plain.length === 1 ? '' : 's'} arrived from another device (combined ${combines.map(e => day(e[0])).join(', ')}).`});
+      else notes.push({tone: 'bad', text: `${plain.length} answer${plain.length === 1 ? ' is' : 's are'} dated before the previous file (${fmt(prev.exported)}) but weren't in it, and no combine explains them.`});
     }
+    if (suspect.length) notes.push({tone: 'bad', text: `${suspect.length} older answer${suspect.length === 1 ? '' : 's'} came in after the previous file and ${suspect.length === 1 ? 'is' : 'are'} also in another student's files or from before the semester (see the flags above).`});
     const now = new Set(cur.entries.map(id));
     const oldest = cur.entries.length ? Number(cur.entries[0][0]) : Infinity;
     const missing = prev.answers.filter(e => !now.has(id(e)) && Number(e[0]) >= oldest).length;
@@ -181,6 +190,15 @@
     if (pCur < pPrev) notes.push({tone: 'warn', text: `Practice went down from ${pPrev}% to ${pCur}%.`});
     if (!notes.length) notes.push({tone: 'ok', text: 'Consistent with the previous file.'});
     return notes;
+  }
+
+  // Canvas names look like "lovelaceada": does the name typed in the file fit it, in either order?
+  function sameName(canvasLabel, typed) {
+    const parts = typed.toLowerCase().normalize('NFD').replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean);
+    if (!parts.length) return false;
+    const want = canvasLabel.toLowerCase();
+    const first = parts[0], last = parts[parts.length - 1];
+    return want === last + first || want === first + last || want === parts.join('') || want === [...parts].reverse().join('');
   }
 
   /* ---------- page ---------- */
@@ -196,20 +214,56 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     }
-    const list = [...map.values()].map(files => {
+    const start = Date.parse($('start').value || '') || 0;
+    const base = [...map.entries()].map(([key, files]) => {
       files.sort((a, b) => a.exported - b.exported);
+      const names = files.map(f => f.file.name).filter(Boolean);
       const latest = files[files.length - 1];
+      const inFile = names.length ? names[names.length - 1] : null;
+      // Canvas says who turned the file in; the name typed in My Data is the student's own label.
+      if (latest.canvas) {
+        const match = inFile && sameName(latest.canvas.label, inFile);
+        return {key, files, latest, label: match ? inFile : `${latest.canvas.label} (Canvas)`, nameNote: inFile && !match ? inFile : null};
+      }
+      return {key, files, latest, label: inFile || latest.label, nameNote: null};
+    });
+    // Every answer and every device, and which students' files they appear in.
+    const answerOwners = new Map(), deviceOwners = new Map();
+    for (const g of base) {
+      g.answerIds = new Set(g.files.flatMap(f => f.answers.map(id)));
+      g.devices = new Set(g.files.flatMap(f => [f.file.device, ...(Array.isArray(f.file.devices) ? f.file.devices : [])]).filter(Boolean));
+      g.ownDevices = new Set(g.files.map(f => f.file.device).filter(Boolean));
+      g.combinedFrom = new Set(g.files.flatMap(f => f.entries.filter(e => e[7] === 'i').map(e => (String(e[4]).match(/from device ([a-f0-9]{16})/) || [])[1])).filter(Boolean));
+      for (const a of g.answerIds) { if (!answerOwners.has(a)) answerOwners.set(a, new Set()); answerOwners.get(a).add(g); }
+      for (const d of g.devices) { if (!deviceOwners.has(d)) deviceOwners.set(d, new Set()); deviceOwners.get(d).add(g); }
+    }
+    const list = base.map(g => {
+      const {files, latest} = g;
       const flags = [];
+      g.sharedWith = new Map();
+      const shared = new Set();
+      for (const a of g.answerIds) {
+        for (const other of answerOwners.get(a)) {
+          if (other === g) continue;
+          shared.add(a);
+          g.sharedWith.set(other, (g.sharedWith.get(other) || 0) + 1);
+        }
+      }
+      g.deviceWith = new Set();
+      for (const d of g.devices) for (const other of deviceOwners.get(d)) if (other !== g) g.deviceWith.add(other);
+      g.preStart = start ? [...g.answerIds].filter(a => Number(JSON.parse(a)[0]) < start).length : 0;
       if (files.some(f => !f.sealed)) flags.push({tone: 'bad', text: 'Edited file'});
       else flags.push({tone: 'ok', text: 'Sealed'});
       if (latest.file.includesEditedImport) flags.push({tone: 'bad', text: 'Edited import'});
       if (files.some(f => f.future)) flags.push({tone: 'bad', text: 'Answers dated after export'});
-      const weekly = files.slice(1).map((f, i) => compare(files[i], f));
+      for (const [other, n] of g.sharedWith) flags.push({tone: 'bad', text: `Shares ${n} answer${n === 1 ? '' : 's'} with ${other.label}`});
+      for (const other of g.deviceWith) if (!g.sharedWith.has(other)) flags.push({tone: 'warn', text: `Device also in ${other.label}'s files`});
+      if (g.nameNote) flags.push({tone: 'warn', text: `Name in file: ${g.nameNote}`});
+      if (g.preStart) flags.push({tone: 'bad', text: `${g.preStart} answer${g.preStart === 1 ? '' : 's'} from before the semester`});
+      const weekly = files.slice(1).map((f, i) => compare(files[i], f, {shared, start}));
       if (weekly.some(notes => notes.some(n => n.tone === 'bad'))) flags.push({tone: 'bad', text: 'Unexplained backdating'});
       else if (weekly.some(notes => notes.some(n => n.tone === 'warn'))) flags.push({tone: 'warn', text: 'See details'});
-      const names = files.map(f => f.file.name).filter(Boolean);
-      const label = names.length ? names[names.length - 1] : latest.label;
-      return {files, latest, flags, weekly, label};
+      return {...g, flags, weekly};
     });
     return list.sort((a, b) => a.label.localeCompare(b.label));
   }
@@ -247,6 +301,28 @@
       detail.hidden = true;
       const td = document.createElement('td');
       td.colSpan = 11;
+      const about = [];
+      for (const [other, n] of g.sharedWith) {
+        const took = [...g.combinedFrom].some(d => other.ownDevices.has(d) && !g.ownDevices.has(d));
+        const gave = [...other.combinedFrom].some(d => g.ownDevices.has(d) && !other.ownDevices.has(d));
+        const who = took ? ` This student combined a file from ${other.label}'s device, so the work most likely started with ${other.label}.`
+          : gave ? ` ${other.label} combined a file from this student's device, so the work most likely started here.`
+          : ' Nothing shows which of them was the source.';
+        about.push(`${n} answer${n === 1 ? '' : 's'} in these files also appear, to the same millisecond, in ${other.label}'s files. Two people don't produce identical answers at the same instant, so one of them turned in or combined the other's work.${who}`);
+      }
+      for (const other of g.deviceWith) about.push(`Work from a device that also appears in ${other.label}'s files${g.sharedWith.has(other) ? '' : ' (no shared answers; a shared or borrowed computer is one innocent explanation)'}.`);
+      if (g.nameNote) about.push(`Canvas says ${g.label.replace(' (Canvas)', '')} turned this in, but the name typed in the file is “${g.nameNote}.”`);
+      if (g.preStart) about.push(`${g.preStart} answer${g.preStart === 1 ? ' is' : 's are'} dated before the semester started, for example work from a student who took the course earlier.`);
+      if (about.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'checks';
+        for (const text of about) { const li = document.createElement('li'); li.append(chip({tone: 'bad', text: 'Flag'}), document.createTextNode(text)); ul.append(li); }
+        td.append(ul);
+      }
+      const devicesLine = document.createElement('div');
+      devicesLine.className = 'chapters';
+      devicesLine.textContent = `Devices in these files: ${[...g.devices].map(d => d.slice(0, 6)).join(', ') || 'none recorded'}`;
+      td.append(devicesLine);
       const ol = document.createElement('ol');
       g.files.forEach((f, i) => {
         const li = document.createElement('li');
@@ -296,6 +372,10 @@
     if (all.some(x => x.file.seal && x.file.seal === item.file.seal && x.fileName === item.fileName)) return;
     all.push(item);
   }
+
+  const startInput = $('start');
+  try { startInput.value = localStorage.getItem('check-semester-start') || ''; } catch {}
+  startInput.addEventListener('change', () => { try { localStorage.setItem('check-semester-start', startInput.value); } catch {} render(); });
 
   const drop = $('drop');
   $('pick').addEventListener('change', e => { take([...e.target.files]); e.target.value = ''; });
